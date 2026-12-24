@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mini AM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mini Motion Studio</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --panel: rgba(20, 24, 34, 0.88);
+    --border: rgba(255, 255, 255, 0.12);
+    --accent: #00e676;
+    --accent2: #00b0ff;
+    --text: #f3f6fc;
+    --muted: #8b949e;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; height: 100dvh; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    height: 48px; padding: 0 12px;
+    background: rgba(14, 17, 23, 0.92);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    z-index: 20;
+  }
+  .brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .brand span { color: var(--accent); }
+  .top-btns { display: flex; gap: 6px; }
+  .btn {
+    border: 1px solid var(--border); background: #1c2230; color: var(--text);
+    padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+  }
+  .btn.primary { background: linear-gradient(135deg, #00e676, #00b0ff); color: #051014; border: none; }
+  .btn:active { transform: scale(0.95); }
+
+  /* STAGE */
+  .stage-wrap {
+    flex: 1; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at center, rgba(0,230,118,0.06), transparent 60%),
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px, 24px 24px;
+  }
+  canvas {
+    background: #10141d;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    max-width: 92%; max-height: 92%;
+    touch-action: none;
+  }
+
+  /* FLOATING PLUGIN PANEL */
+  .plugin {
+    position: absolute; top: 14px; right: 12px; width: 178px;
+    background: var(--panel);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(0,230,118,0.35);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    z-index: 30; overflow: hidden;
+  }
+  .plugin-head {
+    padding: 8px 10px; background: rgba(255,255,255,0.05);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 700; cursor: move;
+    border-bottom: 1px solid var(--border);
+  }
+  .plugin-grid {
+    padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .plugin.min .plugin-grid { display: none; }
+  .p-btn {
+    padding: 8px 4px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.05); color: var(--text);
+    font-size: 11px; font-weight: 600; text-align: center;
+  }
+  .p-btn:active { background: rgba(0,230,118,0.22); border-color: var(--accent); transform: scale(0.95); }
+
+  /* LAYERS + TIMELINE */
+  .bottom {
+    background: #10131a; border-top: 1px solid var(--border);
+    padding: 8px 10px 14px; z-index: 20;
+  }
+  .controls {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px;
+  }
+  .time-txt { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; min-width: 68px; }
+  .layer-strip {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px;
+  }
+  .layer-chip {
+    padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: #1a202c; border: 1px solid var(--border); white-space: nowrap;
+  }
+  .layer-chip.active { border-color: var(--accent); background: rgba(0,230,118,0.16); color: #fff; }
+
+  .timeline-box { position: relative; padding: 6px 0; }
+  input[type=range] {
+    width: 100%; accent-color: var(--accent); margin: 0;
+  }
+  .kf-track {
+    position: relative; height: 14px; margin-top: 2px;
+    background: rgba(255,255,255,0.05); border-radius: 6px;
+  }
+  .kf-dot {
+    position: absolute; top: 3px; width: 8px; height: 8px;
+    background: var(--accent); transform: translateX(-50%) rotate(45deg);
+    box-shadow: 0 0 6px rgba(0,230,118,0.8);
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 138px; transform: translateX(-50%);
+    background: rgba(0,230,118,0.92); color: #051014;
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 40;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">◆ Mini<span>Motion</span></div>
+  <div class="top-btns">
+    <button class="btn" onclick="document.getElementById('imgPick').click()">+ Ảnh</button>
+    <button class="btn" onclick="addTextLayer()">+ Chữ</button>
+    <button class="btn primary" onclick="clearKfs()">Xóa KF</button>
+  </div>
+  <input id="imgPick" type="file" accept="image/*" hidden>
+</div>
+
+<div class="stage-wrap">
+  <canvas id="stage" width="720" height="720"></canvas>
+
+  <!-- BẢNG PLUGIN NỔI KÉO THẢ ĐƯỢC -->
+  <div class="plugin" id="pluginPanel">
+    <div class="plugin-head" id="pluginDrag">
+      <span>⚡ Plugin Panel</span>
+      <span onclick="togglePlugin()" style="padding:0 4px;">_</span>
+    </div>
+    <div class="plugin-grid">
+      <button class="p-btn" onclick="applyPreset('shake')">🔥 Rung</button>
+      <button class="p-btn" onclick="applyPreset('pulse')">💥 Zoom nhịp</button>
+      <button class="p-btn" onclick="applyPreset('pop')">✨ Xuất hiện</button>
+      <button class="p-btn" onclick="applyPreset('fade')">👻 Biến mất</button>
+      <button class="p-btn" onclick="applyPreset('dash')">⚡ Lướt nhanh</button>
+      <button class="p-btn" onclick="applyPreset('spin')">🌀 Xoay 360°</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="controls">
+    <button class="btn primary" id="playBtn" onclick="togglePlay()">▶ Phát</button>
+    <div class="time-txt" id="timeTxt">0.00s / 4.0s</div>
+    <button class="btn" onclick="addManualKF()">◆ + KF</button>
+  </div>
+  <div class="layer-strip" id="layerStrip"></div>
+  <div class="timeline-box">
+    <input type="range" id="scrubber" min="0" max="4" step="0.01" value="0">
+    <div class="kf-track" id="kfTrack"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DURATION = 4.0;
+const STORAGE_KEY = "mini_motion_v1";
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const scrubber = document.getElementById("scrubber");
+const timeTxt = document.getElementById("timeTxt");
+const kfTrack = document.getElementById("kfTrack");
+const layerStrip = document.getElementById("layerStrip");
+
+let currentTime = 0;
+let playing = false;
+let lastFrame = 0;
+let selectedId = null;
+const imgCache = {};
+
+let layers = [
+  {
+    id: "txt1", type: "text", name: "Chữ mẫu", text: "Mini Motion",
+    color: "#00e676", size: 72,
+    kfs: [
+      { t: 0, x: 360, y: 360, s: 1, r: 0, o: 1 }
+    ]
+  }
+];
+selectedId = "txt1";
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1200);
+}
+
+function saveState() {
+  try {
+    const clean = layers.map(l => l.type === "img" ? { ...l } : l);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ layers, selectedId }));
+  } catch (e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (Array.isArray(data.layers) && data.layers.length) {
+      layers = data.layers;
+      selectedId = data.selectedId || layers[0].id;
+      layers.forEach(l => {
+        if (l.type === "img" && l.src) {
+          const im = new Image(); im.src = l.src;
+          im.onload = () => render();
+          imgCache[l.id] = im;
+        }
+      });
+    }
+  } catch (e) {}
+}
+
+function getSelected() {
+  return layers.find(l => l.id === selectedId) || layers[0];
+}
+
+function lerp(a, b, p) { return a + (b - a) * p; }
+
+function sampleLayer(layer, t) {
+  const kfs = [...layer.kfs].sort((a, b) => a.t - b.t);
+  if (!kfs.length) return { x: 360, y: 360, s: 1, r: 0, o: 1 };
+  if (t <= kfs[0].t) return kfs[0];
+  if (t >= kfs[kfs.length - 1].t) return kfs[kfs.length - 1];
+  for (let i = 0; i < kfs.length - 1; i++) {
+    const a = kfs[i], b = kfs[i + 1];
+    if (t >= a.t && t <= b.t) {
+      const p = (t - a.t) / (b.t - a.t || 0.0001);
+      const ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+      return {
+        x: lerp(a.x, b.x, ease),
+        y: lerp(a.y, b.y, ease),
+        s: lerp(a.s, b.s, ease),
+        r: lerp(a.r, b.r, ease),
+        o: lerp(a.o, b.o, ease)
+      };
+    }
+  }
+  return kfs[0];
+}
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  layers.forEach(layer => {
+    const st = sampleLayer(layer, currentTime);
+    ctx.save();
+    ctx.translate(st.x, st.y);
+    ctx.rotate(st.r * Math.PI / 180);
+    ctx.scale(st.s, st.s);
+    ctx.globalAlpha = Math.max(0, Math.min(1, st.o));
+
+    if (layer.type === "text") {
+      ctx.font = `800 ${layer.size || 68}px -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = layer.color || "#fff";
+      ctx.shadowColor = "rgba(0,230,118,0.35)";
+      ctx.shadowBlur = 18;
+      ctx.fillText(layer.text, 0, 0);
+    } else if (layer.type === "img" && imgCache[layer.id]) {
+      const im = imgCache[layer.id];
+      const maxW = 360;
+      const ratio = im.height / im.width;
+      const w = Math.min(maxW, im.width);
+      const h = w * ratio;
+      ctx.drawImage(im, -w/2, -h/2, w, h);
+    }
+    ctx.restore();
+  });
+  timeTxt.textContent = `${currentTime.toFixed(2)}s / ${DURATION.toFixed(1)}s`;
+  scrubber.value = currentTime;
+  drawUI();
+}
+
+function drawUI() {
+  layerStrip.innerHTML = "";
+  layers.forEach(l => {
+    const el = document.createElement("div");
+    el.className = "layer-chip" + (l.id === selectedId ? " active" : "");
+    el.textContent = l.name;
+    el.onclick = () => { selectedId = l.id; drawUI(); };
+    layerStrip.appendChild(el);
+  });
+
+  kfTrack.innerHTML = "";
+  const sel = getSelected();
+  if (!sel) return;
+  sel.kfs.forEach(k => {
+    const d = document.createElement("div");
+    d.className = "kf-dot";
+    d.style.left = `${(k.t / DURATION) * 100}%`;
+    kfTrack.appendChild(d);
+  });
+}
+
+function upsertKF(layer, kf) {
+  layer.kfs = layer.kfs.filter(k => Math.abs(k.t - kf.t) > 0.02);
+  layer.kfs.push(kf);
+  layer.kfs.sort((a, b) => a.t - b.t);
+}
+
+function addManualKF() {
+  const sel = getSelected(); if (!sel) return;
+  const st = sampleLayer(sel, currentTime);
+  upsertKF(sel, { ...st, t: Number(currentTime.toFixed(2)) });
+  saveState(); render(); showToast("Đã thêm keyframe");
+}
+
+function clearKfs() {
+  const sel = getSelected(); if (!sel) return;
+  const st = sampleLayer(sel, currentTime);
+  sel.kfs = [{ ...st, t: 0, s: 1, r: 0, o: 1, x: 360, y: 360 }];
+  saveState(); render(); showToast("Đã đặt lại keyframe");
+}
+
+function applyPreset(type) {
+  const sel = getSelected(); if (!sel) return;
+  const base = sampleLayer(sel, currentTime);
+  const t0 = Number(currentTime.toFixed(2));
+  const add = (dt, patch) => {
+    const t = Math.min(DURATION, Number((t0 + dt).toFixed(2)));
+    upsertKF(sel, { ...base, ...patch, t });
+  };
+
+  if (type === "shake") {
+    add(0, {}); add(0.06, { x: base.x - 24, r: -4 }); add(0.12, { x: base.x + 24, r: 4 });
+    add(0.18, { x: base.x - 14, r: -2 }); add(0.24, { x: base.x + 14, r: 2 }); add(0.32, { x: base.x, r: 0 });
+    showToast("Đã áp: Rung (Shake)");
+  } else if (type === "pulse") {
+    add(0, { s: 1 }); add(0.15, { s: 1.38 }); add(0.35, { s: 1 });
+    showToast("Đã áp: Zoom nhịp");
+  } else if (type === "pop") {
+    add(0, { s: 0.1, o: 0 }); add(0.22, { s: 1.15, o: 1 }); add(0.35, { s: 1, o: 1 });
+    showToast("Đã áp: Xuất hiện");
+  } else if (type === "fade") {
+    add(0, { o: 1 }); add(0.4, { o: 0 });
+    showToast("Đã áp: Biến mất");
+  } else if (type === "dash") {
+    add(0, { x: base.x - 180, r: -10 }); add(0.2, { x: base.x + 20, r: 4 }); add(0.32, { x: base.x, r: 0 });
+    showToast("Đã áp: Lướt nhanh");
+  } else if (type === "spin") {
+    add(0, { r: 0 }); add(0.5, { r: 360 });
+    showToast("Đã áp: Xoay 360°");
+  }
+  saveState(); render();
+}
+
+function addTextLayer() {
+  const txt = prompt("Nhập chữ muốn thêm:", "Studio Cỏ");
+  if (!txt) return;
+  const id = "txt_" + Date.now();
+  layers.push({
+    id, type: "text", name: txt.slice(0, 12), text: txt,
+    color: "#ffffff", size: 68,
+    kfs: [{ t: 0, x: 360, y: 360, s: 1, r: 0, o: 1 }]
+  });
+  selectedId = id; saveState(); render();
+}
+
+document.getElementById("imgPick").addEventListener("change", e => {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const id = "img_" + Date.now();
+    const im = new Image(); im.src = r.result;
+    im.onload = () => {
+      imgCache[id] = im;
+      layers.push({
+        id, type: "img", name: file.name.slice(0, 10), src: r.result,
+        kfs: [{ t: 0, x: 360, y: 360, s: 1, r: 0, o: 1 }]
+      });
+      selectedId = id; saveState(); render(); showToast("Đã thêm ảnh");
+    };
+  };
+  r.readAsDataURL(file);
+});
+
+scrubber.addEventListener("input", () => {
+  currentTime = parseFloat(scrubber.value);
+  render();
+});
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById("playBtn").textContent = playing ? "❚❚ Dừng" : "▶ Phát";
+  if (playing) { lastFrame = performance.now(); requestAnimationFrame(loop); }
+}
+
+function loop(now) {
+  if (!playing) return;
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  currentTime += dt;
+  if (currentTime > DURATION) currentTime = 0;
+  render();
+  requestAnimationFrame(loop);
+}
+
+// Kéo layer trực tiếp trên Canvas
+let draggingLayer = false;
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const pt = e.touches ? e.touches[0] : e;
+  return {
+    x: (pt.clientX - rect.left) * (canvas.width / rect.width),
+    y: (pt.clientY - rect.top) * (canvas.height / rect.height)
+  };
+}
+canvas.addEventListener("pointerdown", e => { draggingLayer = true; moveLayer(e); });
+canvas.addEventListener("pointermove", e => { if (draggingLayer) moveLayer(e); });
+window.addEventListener("pointerup", () => { if (draggingLayer) { draggingLayer = false; saveState(); } });
+function moveLayer(e) {
+  const sel = getSelected(); if (!sel) return;
+  const p = getCanvasPos(e);
+  const st = sampleLayer(sel, currentTime);
+  upsertKF(sel, { ...st, x: Math.round(p.x), y: Math.round(p.y), t: Number(currentTime.toFixed(2)) });
+  render();
+}
+
+// Kéo thả bảng Plugin Panel
+const panel = document.getElementById("pluginPanel");
+const handle = document.getElementById("pluginDrag");
+let pd = false, ox = 0, oy = 0;
+handle.addEventListener("pointerdown", e => {
+  pd = true; ox = e.clientX - panel.offsetLeft; oy = e.clientY - panel.offsetTop;
+});
+window.addEventListener("pointermove", e => {
+  if (!pd) return;
+  panel.style.left = (e.clientX - ox) + "px";
+  panel.style.top = (e.clientY - oy) + "px";
+  panel.style.right = "auto";
+});
+window.addEventListener("pointerup", () => pd = false);
+function togglePlugin() { panel.classList.toggle("min"); }
+
+loadState();
+render();
+</script>
+</body>
+</html>
