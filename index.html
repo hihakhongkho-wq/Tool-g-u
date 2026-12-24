@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CutOut Rig 2D">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>CutOut Rig Studio - Làm Phim 2D</title>
+<style>
+  :root {
+    --bg: #090b10;
+    --surface: #121620;
+    --card: #181e2b;
+    --line: rgba(255,255,255,0.1);
+    --mint: #2ee59d;
+    --sky: #38bdf8;
+    --amber: #fbbf24;
+    --rose: #f43f5e;
+    --text: #eef2f7;
+    --muted: #8a95a8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; height: 100dvh; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    height: 48px; padding: 0 10px;
+    background: rgba(14,18,26,0.96); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    z-index: 40;
+  }
+  .logo { font-weight: 800; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+  .logo b { color: var(--mint); }
+  .row { display: flex; gap: 4px; align-items: center; }
+  button, select, input[type=number], input[type=text] {
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: 600;
+  }
+  button.accent { background: linear-gradient(135deg, var(--mint), var(--sky)); color: #071218; border: none; }
+  button.danger { background: var(--rose); color: #fff; border: none; }
+  button.active { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint) inset; }
+  button:active { transform: scale(0.96); }
+
+  /* STAGE AREA */
+  .stage-area {
+    flex: 1; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background: #080a0e;
+  }
+  canvas {
+    width: min(94vw, 540px); aspect-ratio: 16 / 9;
+    background: #11141d; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.8);
+    touch-action: none;
+  }
+
+  /* FLOATING DOCK */
+  .dock {
+    position: absolute; top: 8px; right: 8px; width: 176px;
+    background: rgba(18, 22, 32, 0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(46,229,157,0.3); border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.6); z-index: 30; overflow: hidden;
+  }
+  .dock-head {
+    padding: 6px 10px; font-size: 11px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border-bottom: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center; cursor: move;
+  }
+  .dock.min .dock-body { display: none; }
+  .dock-body { padding: 6px; display: flex; flex-direction: column; gap: 5px; max-height: 380px; overflow-y: auto; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .preset-grid button { padding: 5px 2px; font-size: 10px; text-align: center; }
+  .mini-row { display: flex; gap: 4px; align-items: center; font-size: 10px; color: var(--muted); }
+  .mini-row select, .mini-row input { flex: 1; padding: 4px; font-size: 10px; }
+
+  /* BOTTOM PANEL */
+  .bottom {
+    background: var(--surface); border-top: 1px solid var(--line);
+    padding: 6px 8px 12px; display: flex; flex-direction: column; gap: 6px;
+    z-index: 35;
+  }
+  .bones-bar { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 3px; }
+  .bone-chip {
+    padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+    background: var(--card); border: 1px solid var(--line); white-space: nowrap;
+  }
+  .bone-chip.sel { border-color: var(--mint); background: rgba(46,229,157,0.16); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 6px; }
+  .time { font-size: 11px; font-weight: 800; color: var(--mint); font-variant-numeric: tabular-nums; min-width: 60px; }
+  input[type=range] { flex: 1; accent-color: var(--mint); margin: 0; }
+  .kf-rail { position: relative; height: 10px; background: rgba(255,255,255,0.06); border-radius: 4px; }
+  .kf-gem {
+    position: absolute; top: 1px; width: 7px; height: 7px;
+    background: var(--amber); transform: translateX(-50%) rotate(45deg);
+  }
+
+  /* MODAL */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal.show { display: flex; }
+  .modal-content {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    width: 100%; max-width: 320px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal-title { font-weight: 700; font-size: 13px; color: var(--mint); }
+  .modal-content textarea {
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px; font-size: 11px; resize: none; height: 60px;
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 130px; transform: translateX(-50%);
+    background: var(--mint); color: #061318; padding: 5px 12px;
+    border-radius: 999px; font-size: 11px; font-weight: 800;
+    opacity: 0; pointer-events: none; transition: 0.15s; z-index: 55;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎬 Movie<b>Rig2D</b></div>
+  <div class="row">
+    <button onclick="document.getElementById('partPick').click()">+ Bộ phận</button>
+    <button onclick="document.getElementById('bgPick').click()">+ BG</button>
+    <button onclick="openAudioModal()">🎙 Âm thanh</button>
+    <button id="boneVisBtn" class="active" onclick="toggleBones()">Xương</button>
+    <button class="accent" onclick="addKF()">◆ KF</button>
+    <button class="accent" id="recBtn" onclick="exportVideo()">💾 XUẤT VIDEO</button>
+  </div>
+  <input id="partPick" type="file" accept="image/*" hidden>
+  <input id="bgPick" type="file" accept="image/*" hidden>
+  <input id="audioPick" type="file" accept="audio/*" hidden>
+</header>
+
+<div class="stage-area">
+  <canvas id="cv" width="1280" height="720"></canvas>
+
+  <div class="dock" id="dock">
+    <div class="dock-head" id="dockDrag">
+      <span>⚡ Bộ lọc & Chuyển động</span>
+      <span onclick="dock.classList.toggle('min')" style="padding:0 4px; cursor:pointer;">_</span>
+    </div>
+    <div class="dock-body">
+      <div class="mini-row">
+        <span>Thời lượng (s):</span>
+        <input type="number" id="durInput" value="5.0" step="0.5" min="1" max="60" style="width:50px;" onchange="updateDuration(this.value)">
+      </div>
+      <div class="mini-row">
+        <span>Xương cha:</span>
+        <select id="parentSel" onchange="setParent(this.value)"></select>
+      </div>
+      <div class="mini-row">
+        <span>Chuyển cảnh:</span>
+        <select id="transSel" onchange="setTransition(this.value)">
+          <option value="none">Không</option>
+          <option value="fadeBlack">Mờ đen (Fade Black)</option>
+          <option value="fadeWhite">Mờ trắng (Fade White)</option>
+          <option value="wipeLeft">Lướt màn (Wipe)</option>
+          <option value="zoomIn">Zoom ống kính</option>
+        </select>
+      </div>
+      <div class="mini-row">
+        <span>Hiệu ứng phim:</span>
+        <select id="fxSel" onchange="setFX(this.value)">
+          <option value="none">Không</option>
+          <option value="shake">Rung máy (Shake)</option>
+          <option value="flash">Chớp sáng (Flash)</option>
+          <option value="vignette">Viền tối (Cinematic)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top: 4px;">
+        <button id="modePivot" class="active" style="flex:1" onclick="setMode('pose')">Bẻ khớp</button>
+        <button id="modeMove" style="flex:1" onclick="setMode('pivot')">Dời khớp</button>
+      </div>
+      <div class="preset-grid">
+        <button onclick="preset('breathe')">🌬 Thở</button>
+        <button onclick="preset('walk')">🚶 Đi bộ</button>
+        <button onclick="preset('slash')">⚔ Chém</button>
+        <button onclick="preset('hit')">💥 Dính đòn</button>
+      </div>
+      <button onclick="deleteSelected()" class="danger">Xóa bộ phận</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="bones-bar" id="bonesBar"></div>
+  <div class="controls">
+    <button class="accent" id="playBtn" onclick="togglePlay()">▶</button>
+    <div class="time" id="timeLbl">0.00s / 5.00s</div>
+    <input type="range" id="scrub" min="0" max="5" step="0.01" value="0">
+  </div>
+  <div class="kf-rail" id="kfRail"></div>
+</div>
+
+<!-- AUDIO MODAL -->
+<div class="modal" id="audioModal">
+  <div class="modal-content">
+    <div class="modal-title">🎙 Âm thanh & Giọng nói</div>
+    <button onclick="document.getElementById('audioPick').click()" style="text-align:left;">📁 Chọn tệp âm thanh từ máy (.mp3, .wav)</button>
+    <div style="border-top:1px solid var(--line); margin:4px 0;"></div>
+    <div class="mini-row">Tạo giọng nói (Text-to-Speech):</div>
+    <textarea id="ttsInput" placeholder="Nhập câu thoại tiếng Việt..."></textarea>
+    <div class="row">
+      <button onclick="speakTTS()" class="accent" style="flex:1">Đọc & Thêm vào</button>
+      <button onclick="closeAudioModal()" style="flex:1">Hủy</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let DUR = 5.0;
+const KEY = "cutout_rig_movie_v1";
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const dock = document.getElementById("dock");
+const imgCache = {};
+let bgImage = null;
+
+let t = 0;
+let playing = false;
+let animationFrameId = null;
+let lastT = 0;
+let mode = "pose"; // 'pose' | 'pivot'
+let showBones = true;
+let dragBone = null, dragStart = null;
+let selectedId = "torso";
+let currentTransition = "none";
+let currentFX = "none";
+
+// Âm thanh
+let audioCtx = null;
+let audioBuffer = null;
+let audioSource = null;
+let audioStartTime = 0;
+let audioOffset = 0;
+
+let bones = [
+  { id: "torso", name: "Thân", parent: null, px: 640, py: 420, color: "#1e293b", w: 110, h: 160,
+    kfs: [{ t: 0, x: 0, y: 0, rot: 0, scale: 1 }] },
+  { id: "head", name: "Đầu", parent: "torso", px: 0, py: -85, color: "#334155", w: 100, h: 100,
+    kfs: [{ t: 0, x: 0, y: 0, rot: 0, scale: 1 }] },
+  { id: "armL", name: "Tay trái", parent: "torso", px: -58, py: -55, color: "#475569", w: 38, h: 120,
+    kfs: [{ t: 0, x: 0, y: 0, rot: 15, scale: 1 }] },
+  { id: "armR", name: "Tay phải", parent: "torso", px: 58, py: -55, color: "#64748b", w: 38, h: 120,
+    kfs: [{ t: 0, x: 0, y: 0, rot: -15, scale: 1 }] },
+  { id: "legL", name: "Chân trái", parent: "torso", px: -30, py: 75, color: "#334155", w: 42, h: 130,
+    kfs: [{ t: 0, x: 0, y: 0, rot: 8, scale: 1 }] },
+  { id: "legR", name: "Chân phải", parent: "torso", px: 30, py: 75, color: "#475569", w: 42, h: 130,
+    kfs: [{ t: 0, x: 0, y: 0, rot: -8, scale: 1 }] }
+];
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1200);
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ bones, selectedId, DUR, currentTransition, currentFX })); } catch (e) {}
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (Array.isArray(d.bones) && d.bones.length) {
+      bones = d.bones;
+      selectedId = d.selectedId || bones[0].id;
+      if (d.DUR) {
+        DUR = parseFloat(d.DUR);
+        document.getElementById("durInput").value = DUR;
+        document.getElementById("scrub").max = DUR;
+      }
+      if (d.currentTransition) {
+        currentTransition = d.currentTransition;
+        document.getElementById("transSel").value = currentTransition;
+      }
+      if (d.currentFX) {
+        currentFX = d.currentFX;
+        document.getElementById("fxSel").value = currentFX;
+      }
+      bones.forEach(b => {
+        if (b.src) {
+          const im = new Image(); im.src = b.src;
+          im.onload = () => draw();
+          imgCache[b.id] = im;
+        }
+      });
+    }
+  } catch (e) {}
+}
+
+function getBone(id) { return bones.find(b => b.id === id); }
+function lerp(a, b, p) { return a + (b - a) * p; }
+
+function samplePose(b, time) {
+  const kfs = [...b.kfs].sort((a, c) => a.t - c.t);
+  if (!kfs.length) return { x: 0, y: 0, rot: 0, scale: 1 };
+  if (time <= kfs[0].t) return kfs[0];
+  if (time >= kfs[kfs.length - 1].t) return kfs[kfs.length - 1];
+  for (let i = 0; i < kfs.length - 1; i++) {
+    const a = kfs[i], c = kfs[i + 1];
+    if (time >= a.t && time <= c.t) {
+      const p = (time - a.t) / (c.t - a.t || 0.0001);
+      const e = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+      return { x: lerp(a.x, c.x, e), y: lerp(a.y, c.y, e), rot: lerp(a.rot, c.rot, e), scale: lerp(a.scale, c.scale, e) };
+    }
+  }
+  return kfs[0];
+}
+
+function computeWorld(time, visited = new Set()) {
+  const map = {};
+  function solve(b) {
+    if (map[b.id]) return map[b.id];
+    if (visited.has(b.id)) return { x: b.px, y: b.py, rot: 0, scale: 1 };
+    visited.add(b.id);
+    const pose = samplePose(b, time);
+    if (!b.parent || !getBone(b.parent)) {
+      map[b.id] = { x: b.px + pose.x, y: b.py + pose.y, rot: pose.rot, scale: pose.scale };
+      return map[b.id];
+    }
+    const pm = solve(getBone(b.parent));
+    const rad = pm.rot * Math.PI / 180;
+    const lx = (b.px + pose.x) * pm.scale;
+    const ly = (b.py + pose.y) * pm.scale;
+    const wx = pm.x + lx * Math.cos(rad) - ly * Math.sin(rad);
+    const wy = pm.y + lx * Math.sin(rad) + ly * Math.cos(rad);
+    map[b.id] = { x: wx, y: wy, rot: pm.rot + pose.rot, scale: pm.scale * pose.scale };
+    return map[b.id];
+  }
+  bones.forEach(solve);
+  return map;
+}
+
+function draw() {
+  ctx.save();
+  ctx.clearRect(0, 0, cv.width, cv.height);
+
+  // FX Rung máy (Camera Shake)
+  let camX = 0, camY = 0;
+  if (currentFX === "shake") {
+    camX = (Math.random() - 0.5) * 12;
+    camY = (Math.random() - 0.5) * 12;
+    ctx.translate(camX, camY);
+  }
+
+  // Vẽ nền Background
+  if (bgImage) {
+    ctx.drawImage(bgImage, 0, 0, cv.width, cv.height);
+  } else {
+    ctx.fillStyle = "#111520";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < cv.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); ctx.stroke(); }
+    for (let y = 0; y < cv.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke(); }
+  }
+
+  const world = computeWorld(t);
+
+  // Vẽ dây nối xương (parent -> child)
+  if (showBones) {
+    bones.forEach(b => {
+      if (!b.parent || !world[b.parent] || !world[b.id]) return;
+      const p = world[b.parent], c = world[b.id];
+      ctx.save();
+      ctx.strokeStyle = "rgba(56,189,248,0.6)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  // Vẽ từng bộ phận
+  bones.forEach(b => {
+    const m = world[b.id]; if (!m) return;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.rot * Math.PI / 180);
+    ctx.scale(m.scale, m.scale);
+
+    const isSel = b.id === selectedId;
+    if (b.src && imgCache[b.id]) {
+      const im = imgCache[b.id];
+      const w = b.w || 120;
+      const h = w * (im.height / im.width || 1);
+      ctx.drawImage(im, -w/2, -h * 0.2, w, h);
+    } else {
+      ctx.fillStyle = b.color || "#334155";
+      ctx.strokeStyle = isSel ? "#2ee59d" : "rgba(255,255,255,0.25)";
+      ctx.lineWidth = isSel ? 4 : 2;
+      ctx.beginPath();
+      ctx.roundRect(-b.w/2, -16, b.w, b.h, 16);
+      ctx.fill(); ctx.stroke();
+    }
+
+    if (showBones) {
+      ctx.fillStyle = isSel ? "#fbbf24" : "#2ee59d";
+      ctx.beginPath(); ctx.arc(0, 0, isSel ? 10 : 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0b0d12"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  // FX: Flash
+  if (currentFX === "flash") {
+    const flashOpacity = Math.max(0, 0.4 * Math.sin(t * 12));
+    ctx.fillStyle = `rgba(255, 255, 255, ${flashOpacity})`;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  }
+
+  // FX: Vignette
+  if (currentFX === "vignette") {
+    const vig = ctx.createRadialGradient(cv.width/2, cv.height/2, cv.width * 0.35, cv.width/2, cv.height/2, cv.width * 0.7);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,0.65)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  }
+
+  // Chuyển cảnh (Transitions)
+  const transDur = 0.5;
+  if (currentTransition === "fadeBlack") {
+    let alpha = 0;
+    if (t < transDur) alpha = 1 - (t / transDur);
+    else if (t > DUR - transDur) alpha = (t - (DUR - transDur)) / transDur;
+    if (alpha > 0) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, alpha)})`;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+  } else if (currentTransition === "fadeWhite") {
+    let alpha = 0;
+    if (t < transDur) alpha = 1 - (t / transDur);
+    else if (t > DUR - transDur) alpha = (t - (DUR - transDur)) / transDur;
+    if (alpha > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha)})`;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+  } else if (currentTransition === "wipeLeft") {
+    if (t < transDur) {
+      const w = cv.width * (1 - (t / transDur));
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, w, cv.height);
+    } else if (t > DUR - transDur) {
+      const w = cv.width * ((t - (DUR - transDur)) / transDur);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(cv.width - w, 0, w, cv.height);
+    }
+  } else if (currentTransition === "zoomIn") {
+    if (t < transDur) {
+      const s = 1 + (1 - t/transDur) * 0.3;
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+  }
+
+  ctx.restore();
+  renderBars();
+}
+
+function renderBars() {
+  const bar = document.getElementById("bonesBar");
+  bar.innerHTML = "";
+  bones.forEach(b => {
+    const el = document.createElement("div");
+    el.className = "bone-chip" + (b.id === selectedId ? " sel" : "");
+    el.textContent = b.name;
+    el.onclick = () => { selectedId = b.id; syncParentSelect(); draw(); };
+    bar.appendChild(el);
+  });
+
+  const sel = getBone(selectedId);
+  const rail = document.getElementById("kfRail");
+  rail.innerHTML = "";
+  if (sel) {
+    sel.kfs.forEach(k => {
+      const d = document.createElement("div");
+      d.className = "kf-gem";
+      d.style.left = `${(k.t / DUR) * 100}%`;
+      rail.appendChild(d);
+    });
+  }
+  document.getElementById("timeLbl").textContent = `${t.toFixed(2)}s / ${DUR.toFixed(2)}s`;
+  document.getElementById("scrub").value = t;
+}
+
+function updateDuration(val) {
+  DUR = Math.max(1, parseFloat(val) || 5.0);
+  document.getElementById("scrub").max = DUR;
+  if (t > DUR) t = DUR;
+  save(); draw(); toast(`Đã đổi thời lượng: ${DUR}s`);
+}
+
+function setTransition(val) {
+  currentTransition = val;
+  save(); draw(); toast("Đã đổi chuyển cảnh");
+}
+
+function setFX(val) {
+  currentFX = val;
+  save(); draw(); toast("Đã đổi hiệu ứng phim");
+}
+
+function syncParentSelect() {
+  const selEl = document.getElementById("parentSel");
+  const cur = getBone(selectedId);
+  selEl.innerHTML = `<option value="">(Không - Gốc)</option>` + bones
+    .filter(b => b.id !== selectedId)
+    .map(b => `<option value="${b.id}" ${cur && cur.parent === b.id ? "selected" : ""}>${b.name}</option>`)
+    .join("");
+}
+
+function setParent(pid) {
+  const cur = getBone(selectedId);
+  if (!cur) return;
+  cur.parent = pid || null;
+  save(); draw(); toast("Đã nối xương cha");
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById("modePivot").classList.toggle("active", m === "pose");
+  document.getElementById("modeMove").classList.toggle("active", m === "pivot");
+}
+
+function toggleBones() {
+  showBones = !showBones;
+  document.getElementById("boneVisBtn").classList.toggle("active", showBones);
+  draw();
+}
+
+function upsertKF(b, kf) {
+  b.kfs = b.kfs.filter(x => Math.abs(x.t - kf.t) > 0.03);
+  b.kfs.push(kf);
+  b.kfs.sort((a, c) => a.t - c.t);
+}
+
+function addKF() {
+  const b = getBone(selectedId); if (!b) return;
+  const p = samplePose(b, t);
+  upsertKF(b, { ...p, t: Number(t.toFixed(2)) });
+  save(); draw(); toast("Đã cắm KF");
+}
+
+function deleteSelected() {
+  if (bones.length <= 1) return;
+  bones = bones.filter(b => b.id !== selectedId);
+  bones.forEach(b => { if (b.parent === selectedId) b.parent = null; });
+  selectedId = bones[0].id;
+  syncParentSelect(); save(); draw(); toast("Đã xóa bộ phận");
+}
+
+function preset(type) {
+  const b = getBone(selectedId); if (!b) return;
+  const base = samplePose(b, t);
+  const put = (dt, patch) => {
+    const nt = Math.min(DUR, Number((t + dt).toFixed(2)));
+    upsertKF(b, { ...base, ...patch, t: nt });
+  };
+  if (type === "breathe") {
+    put(0, { scale: 1 }); put(0.6, { scale: 1.05, y: base.y - 4 }); put(1.2, { scale: 1, y: base.y });
+  } else if (type === "walk") {
+    put(0, { rot: -24 }); put(0.25, { rot: 24 }); put(0.5, { rot: -24 });
+  } else if (type === "slash") {
+    put(0, { rot: -70 }); put(0.15, { rot: 50 }); put(0.35, { rot: -10 });
+  } else if (type === "hit") {
+    put(0, { x: base.x, rot: 0 }); put(0.08, { x: base.x + 20, rot: 12 }); put(0.22, { x: base.x, rot: 0 });
+  }
+  save(); draw(); toast("Đã áp motion");
+}
+
+document.getElementById("partPick").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const id = "part_" + Date.now();
+    const im = new Image(); im.src = r.result;
+    im.onload = () => {
+      imgCache[id] = im;
+      bones.push({
+        id, name: f.name.replace(/\.[^.]+$/, "").slice(0, 10),
+        parent: selectedId || "torso", px: 0, py: 0, w: 120, h: 120, src: r.result,
+        kfs: [{ t: 0, x: 0, y: 0, rot: 0, scale: 1 }]
+      });
+      selectedId = id; syncParentSelect(); save(); draw(); toast("Đã thêm bộ phận");
+    };
+  };
+  r.readAsDataURL(f);
+});
+
+document.getElementById("bgPick").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const im = new Image(); im.src = r.result;
+    im.onload = () => { bgImage = im; draw(); toast("Đã thêm Background"); };
+  };
+  r.readAsDataURL(f);
+});
+
+// Audio & TTS
+function openAudioModal() { document.getElementById("audioModal").classList.add("show"); }
+function closeAudioModal() { document.getElementById("audioModal").classList.remove("show"); }
+
+document.getElementById("audioPick").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const arrBuffer = await f.arrayBuffer();
+  audioBuffer = await audioCtx.decodeAudioData(arrBuffer);
+  closeAudioModal();
+  toast("Đã tải âm thanh");
+});
+
+function speakTTS() {
+  const txt = document.getElementById("ttsInput").value.trim();
+  if (!txt) return;
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = "vi-VN";
+  window.speechSynthesis.speak(u);
+  closeAudioModal();
+  toast("Đã phát giọng nói");
+}
+
+function playAudio() {
+  if (!audioBuffer || !audioCtx) return;
+  try { stopAudio(); } catch (e) {}
+  audioSource = audioCtx.createBufferSource();
+  audioSource.buffer = audioBuffer;
+  audioSource.connect(audioCtx.destination);
+  audioStartTime = audioCtx.currentTime;
+  audioOffset = t;
+  audioSource.start(0, audioOffset);
+}
+
+function stopAudio() {
+  if (audioSource) {
+    try { audioSource.stop(); } catch(e){}
+    audioSource = null;
+  }
+}
+
+// Controls & Playback (Fix không chịu dừng)
+function togglePlay() {
+  if (playing) {
+    playing = false;
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    stopAudio();
+    document.getElementById("playBtn").textContent = "▶";
+    toast("Đã dừng");
+  } else {
+    playing = true;
+    lastT = performance.now();
+    playAudio();
+    document.getElementById("playBtn").textContent = "❚❚";
+    animationFrameId = requestAnimationFrame(loop);
+  }
+}
+
+function loop(now) {
+  if (!playing) return;
+  const dt = (now - lastT) / 1000;
+  lastT = now;
+  t += dt;
+  if (t >= DUR) {
+    t = 0;
+    stopAudio();
+    playAudio();
+  }
+  draw();
+  animationFrameId = requestAnimationFrame(loop);
+}
+
+// Drag & interaction
+function getPt(e) {
+  const rect = cv.getBoundingClientRect();
+  const pt = e.touches ? e.touches[0] : e;
+  return { x: (pt.clientX - rect.left) * (cv.width / rect.width), y: (pt.clientY - rect.top) * (cv.height / rect.height) };
+}
+
+cv.addEventListener("pointerdown", e => {
+  const p = getPt(e);
+  const world = computeWorld(t);
+  let hit = null, best = 36;
+  bones.forEach(b => {
+    const m = world[b.id]; if (!m) return;
+    const d = Math.hypot(p.x - m.x, p.y - m.y);
+    if (d < best) { best = d; hit = b.id; }
+  });
+  if (hit) { selectedId = hit; syncParentSelect(); }
+  dragBone = getBone(selectedId);
+  dragStart = { p, worldOrigin: world[selectedId], poseOrigin: samplePose(dragBone, t) };
+  draw();
+});
+
+cv.addEventListener("pointermove", e => {
+  if (!dragBone || !dragStart) return;
+  const p = getPt(e);
+  if (mode === "pivot") {
+    dragBone.px += (p.x - dragStart.p.x) * 0.7;
+    dragBone.py += (p.y - dragStart.p.y) * 0.7;
+    dragStart.p = p;
+  } else {
+    const o = dragStart.worldOrigin;
+    const ang = Math.atan2(p.y - o.y, p.x - o.x) * 180 / Math.PI;
+    const startAng = Math.atan2(dragStart.p.y - o.y, dragStart.p.x - o.x) * 180 / Math.PI;
+    const newRot = Math.round(dragStart.poseOrigin.rot + (ang - startAng));
+    upsertKF(dragBone, { ...dragStart.poseOrigin, rot: newRot, t: Number(t.toFixed(2)) });
+  }
+  draw();
+});
+
+window.addEventListener("pointerup", () => { if (dragBone) { save(); dragBone = null; } });
+
+document.getElementById("scrub").addEventListener("input", e => {
+  t = parseFloat(e.target.value);
+  if (playing) {
+    stopAudio();
+    playAudio();
+  }
+  draw();
+});
+
+// Xuất Video (Screen Recording Canvas)
+function exportVideo() {
+  const stream = cv.captureStream(30);
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp9" });
+  } catch (e) {
+    recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+  }
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: "video/webm" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `movie_cutout_${Date.now()}.webm`;
+    a.click();
+    toast("Đã xuất video!");
+  };
+
+  if (playing) togglePlay(); // dừng lại để căn từ 0s
+  t = 0;
+  draw();
+  recorder.start();
+  toast("Đang ghi hình video...");
+
+  let recordStart = performance.now();
+  playing = true;
+  lastT = recordStart;
+  playAudio();
+
+  function recordLoop(now) {
+    const dt = (now - lastT) / 1000;
+    lastT = now;
+    t += dt;
+    if (t >= DUR) {
+      t = DUR;
+      draw();
+      playing = false;
+      stopAudio();
+      recorder.stop();
+    } else {
+      draw();
+      requestAnimationFrame(recordLoop);
+    }
+  }
+  requestAnimationFrame(recordLoop);
+}
+
+// Kéo bảng Dock nổi
+const dockHandle = document.getElementById("dockDrag");
+let pd = false, ox = 0, oy = 0;
+dockHandle.addEventListener("pointerdown", e => { pd = true; ox = e.clientX - dock.offsetLeft; oy = e.clientY - dock.offsetTop; });
+window.addEventListener("pointermove", e => { if (!pd) return; dock.style.left = (e.clientX - ox) + "px"; dock.style.top = (e.clientY - oy) + "px"; dock.style.right = "auto"; });
+window.addEventListener("pointerup", () => pd = false);
+
+load();
+syncParentSelect();
+draw();
+</script>
+</body>
+</html>
